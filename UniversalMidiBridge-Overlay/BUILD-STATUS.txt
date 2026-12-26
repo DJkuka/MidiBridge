@@ -1,0 +1,17 @@
+Patch preparation status
+
+- Upstream source reviewed: pfkellogg/android-usb-midi-bridge (main)
+- Python patcher syntax: passed (python3 -m py_compile)
+- Patch application against a synthetic fixture containing the exact upstream anchors: passed
+- Upstream source-anchor checks via GitHub source: passed for all targeted blocks
+- Full patch execution against a clean upstream checkout: not run in this environment
+- Android APK build: NOT RUN (Android SDK / Gradle toolchain are unavailable here)
+- Runtime test on Lenovo TB128FU / Android 12: NOT RUN; requires installing the patched APK
+
+The first runtime acceptance criteria are:
+1. MIDI Bridge lists the USB keyboard under FROM.
+2. The TO selector offers "MIDI Bridge — virtual output (to apps)".
+3. With the bridge ON, a receiver app lists virtual device "MIDI Bridge" and output port "from USB keyboard".
+4. Note-on/off, velocity, sustain, CC, program change, pitch bend, aftertouch and SysEx reach the receiving app unchanged.
+
+Important: the receiver app must support Android's MIDI API and open virtual MIDI output ports. Prestigie Pianos compatibility is not yet verified.
