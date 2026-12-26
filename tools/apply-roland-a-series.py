@@ -19,6 +19,14 @@ def read(path):
     return path.read_text(encoding="utf-8")
 
 usb, bridge, main, gradle = map(read, (USB, BRIDGE, MAIN, GRADLE))
+
+# Android classes used by the vendor-specific endpoint and diagnostics code.
+if "import android.hardware.usb.UsbRequest;" not in usb:
+    usb = usb.replace("import android.hardware.usb.UsbManager;",
+                      "import android.hardware.usb.UsbManager;\\nimport android.hardware.usb.UsbRequest;", 1)
+if "import android.hardware.usb.UsbConstants;" not in bridge:
+    bridge = bridge.replace("import android.hardware.usb.UsbDevice;",
+                            "import android.hardware.usb.UsbConstants;\\nimport android.hardware.usb.UsbDevice;", 1)
 if "private boolean connectUsbToVirtual(PortRef from)" not in bridge:
     fail("Apply virtual MIDI output patch first.")
 if "private String usbDiagnostics()" not in bridge:
