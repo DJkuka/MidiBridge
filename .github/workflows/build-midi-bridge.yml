@@ -1,0 +1,62 @@
+name: Build MIDI Bridge with virtual MIDI output
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: midi-bridge-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this project (patch and build configuration)
+        uses: actions/checkout@v4
+        with:
+          path: patch
+
+      - name: Check out the upstream MIDI Bridge source
+        uses: actions/checkout@v4
+        with:
+          repository: pfkellogg/android-usb-midi-bridge
+          ref: main
+          path: upstream
+
+      - name: Apply the virtual MIDI output patch
+        working-directory: upstream
+        run: |
+          mkdir -p tools
+          cp ../patch/tools/apply-universal-midi-output.py tools/
+          python3 tools/apply-universal-midi-output.py
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 34
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Build OSS debug APK
+        working-directory: upstream
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:assembleOssDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: midi-bridge-virtual-output-android
+          path: upstream/app/build/outputs/apk/oss/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
