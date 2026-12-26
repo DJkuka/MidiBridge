@@ -1,87 +1,72 @@
-# Universal MIDI Bridge — virtual keyboard output patch
+# MIDI Bridge — Roland A-Series → Android apps
 
-This patch adapts the MIT-licensed project [`pfkellogg/android-usb-midi-bridge`](https://github.com/pfkellogg/android-usb-midi-bridge) for the use case:
+A focused Android MIDI bridge for using a **Roland A-Series USB MIDI keyboard** with Android music applications that can receive MIDI from an Android virtual MIDI device. The working setup has been tested with **Prestigie Piano**.
 
-**USB MIDI keyboard → Android virtual MIDI output → another app (for example, Prestigie Pianos).**
+The signal path is:
 
-The upstream app already had a virtual MIDI device, but it exposed only an *input* port (other apps could send MIDI into the bridge). This patch adds an *output* port and publishes the USB keyboard's incoming MIDI stream to apps that open that virtual port.
+**Roland A-Series keyboard → MIDI Bridge → Android virtual MIDI output → Prestigie Piano**
 
-## What changes
+This repository is an adaptation of the MIT-licensed [pfkellogg/android-usb-midi-bridge](https://github.com/pfkellogg/android-usb-midi-bridge).
 
-- Adds a virtual output port named **MIDI Bridge / from USB keyboard**.
-- Adds a **MIDI Bridge — virtual output (to apps)** destination in the app's TO selector.
-- Makes the virtual output the default TO route when no preferred physical synth/interface is found.
-- Allows the bridge to run with only a USB MIDI keyboard connected; a second physical MIDI device is no longer required.
-- Sends the keyboard stream to the virtual output unchanged: MIDI channels, velocity, note on/off, sustain, CC, program change, pitch bend, aftertouch, SysEx and real-time bytes are preserved.
-- Keeps the upstream physical TO route intact. When a physical destination is selected, the original upstream transformation for that destination remains; the virtual app output still receives the unmodified source stream.
-- Sends All Notes Off / sustain-off to virtual clients when the bridge is stopped or the panic action is used.
-- Adds a GitHub Actions workflow to build the OSS debug APK.
+## What this build is for
 
-## Apply to the upstream source
+This build adds the USB-host handling needed for the Roland A-Series keyboard tested with this project (USB ID **0582:0156**) and forwards its keyboard MIDI stream to an Android virtual MIDI output. It is intended for the specific Roland A-Series + Android virtual-MIDI workflow, not as a claim of compatibility with every USB MIDI keyboard.
 
-Use a fork of the upstream repository so the patched sources and build workflow belong to you. First create a GitHub fork of [`pfkellogg/android-usb-midi-bridge`](https://github.com/pfkellogg/android-usb-midi-bridge), then clone that fork:
+The Roland device exposes two logical ports:
 
-```bash
-git clone https://github.com/YOUR_GITHUB_NAME/android-usb-midi-bridge.git
-cd android-usb-midi-bridge
-```
+- **Roland A-Series Keyboard — Keyboard** — the keyboard performance stream. Select this as the bridge's **FROM** source when playing the keys.
+- **Roland A-Series Keyboard — MIDI** — the separate external MIDI port. This is not the keyboard keybed stream; do not select it as FROM for ordinary keyboard playing.
 
-Extract the contents of this overlay's `UniversalMidiBridge-Overlay` folder into the repository root, merging the `tools` folder, then run:
+The bridge's **TO** destination for music apps is:
 
-```bash
-python3 tools/apply-universal-midi-output.py
-```
+- **MIDI Bridge — virtual output (to apps)**
 
-Alternatively, with this overlay folder available locally, run its helper and pass your fork URL:
+## Main features
 
-```bash
-bash /path/to/UniversalMidiBridge-Overlay/prepare-source.sh \
-  "$PWD/android-usb-midi-bridge" \
-  "https://github.com/YOUR_GITHUB_NAME/android-usb-midi-bridge.git"
-```
+- Recognizes the tested Roland A-Series USB device (VID:PID **0582:0156**) even though its USB interface is vendor-specific.
+- Exposes separate Roland **Keyboard** and **MIDI** logical ports.
+- Adds an Android virtual MIDI output named **MIDI Bridge — virtual output (to apps)**.
+- Forwards incoming keyboard MIDI messages to Android apps through that virtual output.
+- Keeps the incoming MIDI stream intact rather than converting notes into audio.
+- Includes copyable diagnostics for checking the selected source/destination, USB interfaces/endpoints, and forwarded-message counter.
+- Can run without a second physical MIDI device connected.
 
-The patcher checks that the expected upstream source blocks are present before writing anything. It stops if the upstream code has changed enough that the patch cannot be applied safely.
+## Setup
+
+1. Install the MIDI Bridge APK and connect the Roland A-Series keyboard to the Android device using USB host/OTG.
+2. Open MIDI Bridge.
+3. In **FROM**, select **Roland A-Series Keyboard — Keyboard**.
+4. In **TO**, select **MIDI Bridge — virtual output (to apps)**.
+5. Turn the bridge **ON**.
+6. Open **Prestigie Piano** and select the MIDI Bridge virtual output as its MIDI input, if the app asks you to choose an input device.
+7. Play the keyboard. The MIDI Bridge forwarded-message counter should increase.
+
+**Important:** choose the Roland port ending in **Keyboard**, not the one ending in **MIDI**. The latter is a different logical port.
+
+## Compatibility
+
+- **Tested hardware:** Roland A-Series USB keyboard, USB ID 0582:0156.
+- **Tested Android device:** Lenovo TB128FU / Xiaoxin Pad 2022, Android 12.
+- **Tested receiving app:** Prestigie Piano.
+- **Android MIDI output:** uses Android's virtual MIDI device service. The receiving app must support Android MIDI devices/virtual MIDI ports. Apps that only communicate with USB devices directly and do not enumerate Android MIDI devices may not see the bridge.
+- Other Roland models and other USB MIDI keyboards are not confirmed by this test. Compatibility may depend on their USB descriptors and MIDI protocol.
 
 ## Build
 
-The patch creates this workflow:
+The GitHub Actions workflow builds the OSS debug APK from the upstream project and applies the patches maintained in this repository.
 
-`.github/workflows/build-universal-midi-bridge.yml`
-
-Commit and push the modified source to your GitHub fork:
-
-```bash
-git add .
-git commit -m "Add virtual MIDI output for USB keyboard"
-git push
-```
-
-Then open **Actions → Build MIDI Bridge with virtual MIDI output → Run workflow**. The build uploads an artifact named `midi-bridge-virtual-output-android` containing the APK.
+Latest verified build:
+- Workflow run: [Build #10](https://github.com/DJkuka/MidiBridge/actions/runs/51979717471)
+- Commit: `ea626b44fe213b73c0481f4f2b8e2001402165eb`
+- Artifact: `midi-bridge-usb-host-android` (available from the workflow run's **Artifacts** section; GitHub artifact retention is 14 days).
 
 For a local build, use the upstream Gradle wrapper and Android SDK 34:
 
 ```bash
 chmod +x ./gradlew
-./gradlew :app:assembleOssDebug
+./gradlew --no-daemon :app:assembleOssDebug
 ```
-
-The upstream OSS app uses `minSdk 29`, so it supports Android 10 and newer, including Android 12 on Lenovo TB128FU.
-
-## Test on the tablet
-
-1. Install the patched APK and connect the USB MIDI keyboard to the Lenovo tablet.
-2. Open MIDI Bridge. In **FROM**, select the physical USB keyboard. In **TO**, select **MIDI Bridge — virtual output (to apps)**. With no preferred physical synth connected, this is selected automatically.
-3. Start the bridge. Its status should show `keyboard → MIDI Bridge — virtual output (to apps)`.
-4. Open Prestigie Pianos and look for the MIDI device **MIDI Bridge**, output port **from USB keyboard**. Select it as the MIDI input and play.
-
-The bridge must be ON while the keyboard is being used through its virtual output. Close other apps that may already have the physical keyboard port open before starting the bridge.
-
-## Compatibility caveat
-
-The virtual endpoint is implemented using Android's `MidiDeviceService` API (available since Android 6). The receiving app must enumerate and open Android MIDI devices/virtual MIDI ports. If Prestigie Pianos uses only its own USB Host interface and does not accept Android virtual MIDI devices, it may still not list this bridge. That cannot be confirmed without testing the patched APK with Prestigie Pianos on the tablet.
-
-The upstream project already contains a direct USB MIDI Host implementation for older Fire OS/no-system-MIDI cases. This patch keeps that path working, but on Android 12 it uses the platform MIDI service, which is also the most relevant first test because the tablet already works with another MIDI application.
 
 ## Source and license
 
-This is a modification patch for the upstream MIT-licensed project. Keep the upstream `LICENSE` file when building or redistributing the modified application. No code from Prestigie Pianos is included.
+This repository contains patches and build configuration for the upstream [android-usb-midi-bridge](https://github.com/pfkellogg/android-usb-midi-bridge) project. Retain the upstream MIT license and notices when redistributing a build. No code from Prestigie Piano is included.
