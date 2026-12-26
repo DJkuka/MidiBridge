@@ -84,7 +84,7 @@ bridge = bridge2
 usb_pattern = re.compile(
     r'    /\*\*\n     \* No MIDI service: list the USB MIDI devices plugged in.*?'
     r'    private void refreshUsbLists\(\) \{.*?'
-    r'\n    \}\n\n    /\*\* Connects over USB',
+    r'\n    \}',
     re.S,
 )
 usb_replacement = """    /** True if MidiManager already exposed this same physical USB device. */
@@ -175,6 +175,13 @@ feature_new = feature + '\n    <uses-feature android:name="android.hardware.usb.
 if manifest.count(feature) != 1:
     fail("Could not find MIDI feature declaration in manifest.")
 manifest = manifest.replace(feature, feature_new, 1)
+
+# The virtual-output patch runs before this script. Do not silently delete
+# the direct USB-to-virtual route while replacing the old USB discovery block.
+if "private boolean connectUsbToVirtual(PortRef from)" not in bridge:
+    fail("Virtual USB output connector is missing; apply the virtual-output patch first.")
+if "private boolean connectUsbToVirtual(PortRef from)" not in bridge:
+    fail("USB Host discovery patch would produce an incomplete bridge.")
 
 # Bump version so Android will accept this corrected APK as an update.
 if gradle.count('        versionCode 31\n        versionName "1.31"') == 1:
