@@ -41,6 +41,12 @@ jobs:
           cp ../patch/tools/apply-usb-host-discovery.py tools/
           python3 tools/apply-usb-host-discovery.py
 
+      - name: Apply Roland A-Series and clipboard diagnostics patch
+        working-directory: upstream
+        run: |
+          cp ../patch/tools/apply-roland-a-series.py tools/
+          python3 tools/apply-roland-a-series.py
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
